@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Shooting Game</title>
+<style>
+  body {
+    margin: 0;
+    overflow: hidden;
+    background: #111;
+    color: white;
+    font-family: Arial, sans-serif;
+    user-select: none;
+  }
+  canvas {
+    display: block;
+    background: #222;
+    margin: 0 auto;
+    border: 2px solid #444;
+  }
+  #score {
+    position: fixed;
+    top: 10px;
+    left: 10px;
+    font-size: 20px;
+  }
+</style>
+</head>
+<body>
+<div id="score">Score: 0</div>
+<canvas id="gameCanvas" width="600" height="400"></canvas>
+
+<script>
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+
+  const cannon = {
+    width: 50,
+    height: 20,
+    x: canvas.width / 2 - 25,
+    y: canvas.height - 30,
+    speed: 5,
+    movingLeft: false,
+    movingRight: false,
+  };
+
+  let bullets = [];
+  let targets = [];
+  let score = 0;
+  let gameOver = false;
+
+  function drawCannon() {
+    ctx.fillStyle = 'lime';
+    ctx.fillRect(cannon.x, cannon.y, cannon.width, cannon.height);
+    // Cannon barrel
+    ctx.fillRect(cannon.x + cannon.width / 2 - 5, cannon.y - 15, 10, 15);
+  }
+
+  function drawBullets() {
+    ctx.fillStyle = 'yellow';
+    bullets.forEach(bullet => {
+      ctx.fillRect(bullet.x, bullet.y, bullet.width, bullet.height);
+    });
+  }
+
+  function drawTargets() {
+    ctx.fillStyle = 'red';
+    targets.forEach(target => {
+      ctx.beginPath();
+      ctx.arc(target.x, target.y, target.radius, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
+
+  function moveCannon() {
+    if (cannon.movingLeft && cannon.x > 0) {
+      cannon.x -= cannon.speed;
+    }
+    if (cannon.movingRight && cannon.x + cannon.width < canvas.width) {
+      cannon.x += cannon.speed;
+    }
+  }
+
+  function moveBullets() {
+    bullets.forEach((bullet, index) => {
+      bullet.y -= bullet.speed;
+      if (bullet.y + bullet.height < 0) {
+        bullets.splice(index, 1);
+      }
+    });
+  }
+
+  function moveTargets() {
+    targets.forEach((target, index) => {
+      target.y += target.speed;
+      if (target.y - target.radius > canvas.height) {
+        // Target reached bottom, game over
+        gameOver = true;
+      }
+    });
+  }
+
+  function detectCollisions() {
+    bullets.forEach((bullet, bIndex) => {
+      targets.forEach((target, tIndex) => {
+        let dx = bullet.x + bullet.width / 2 - target.x;
+        let dy = bullet.y + bullet.height / 2 - target.y;
+        let distance = Math.sqrt(dx * dx + dy * dy);
+
+        if (distance < target.radius + bullet.width / 2) {
+          // Collision detected
+          bullets.splice(bIndex, 1);
+          targets.splice(tIndex, 1);
+          score += 10;
+          document.getElementById('score').textContent = 'Score: ' + score;
+        }
+      });
+    });
+  }
+
+  function spawnTarget() {
+    let radius = 15;
+    let x = Math.random() * (canvas.width - 2 * radius) + radius;
+    let y = -radius;
+    let speed = 1 + Math.random() * 2;
+    targets.push({ x, y, radius, speed });
+  }
+
+  function shoot() {
+    let bullet = {
+      x: cannon.x + cannon.width / 2 - 3,
+      y: cannon.y - 10,
+      width: 6,
+      height: 10,
+      speed: 7,
+    };
+    bullets.push(bullet);
+  }
+
+  // Controls
+  document.addEventListener('keydown', e => {
+    if (e.code === 'ArrowLeft') cannon.movingLeft = true;
+    if (e.code === 'ArrowRight') cannon.movingRight = true;
+    if (e.code === 'Space') {
+      e.preventDefault();
+      shoot();
+    }
+  });
+
+  document.addEventListener('keyup', e => {
+    if (e.code === 'ArrowLeft') cannon.movingLeft = false;
+    if (e.code === 'ArrowRight') cannon.movingRight = false;
+  });
+
+  // Game loop
+  let lastSpawn = 0;
+  function gameLoop(timestamp = 0) {
+    if (gameOver) {
+      ctx.fillStyle = 'white';
+      ctx.font = '48px Arial';
+      ctx.textAlign = 'center';
+      ctx.fillText('Game Over', canvas.width / 2, canvas.height / 2 - 20);
+      ctx.font = '24px Arial';
+      ctx.fillText('Final Score: ' + score, canvas.width / 2, canvas.height / 2 + 20);
+      return;
+    }
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    moveCannon();
+    moveBullets();
+    moveTargets();
+    detectCollisions();
+
+    drawCannon();
+    drawBullets();
+    drawTargets();
+
+    // Spawn targets every 1.5 seconds
+    if (timestamp - lastSpawn > 1500) {
+      spawnTarget();
+      lastSpawn = timestamp;
+    }
+
+    requestAnimationFrame(gameLoop);
+  }
+
+  gameLoop();
+</script>
+</body>
+</html>
